@@ -1,0 +1,97 @@
+# Compila il firmware del ciondolo smart-AI e lo lascia come file scaricabili.
+# Parte SOLO dai push sul ramo main e a mano: nessun innesco da pull request, cosi' nessuno dall'esterno puo' far girare
+# codice qui. Il lavoro che compila ha solo permessi di lettura e nessun segreto.
+# Tutto a versione fissata per impronta (le stesse del firmware del Watcher, verificate il 29/11/2026):
+#   - immagine ufficiale Espressif espressif/idf:v5.2.1 (impronta dall'API pubblica di Docker Hub);
+#   - actions/checkout v7.0.1 e actions/upload-artifact v7.0.2, di GitHub.
+# Escono bootloader, tabella delle partizioni e programma, ognuno con la sua sha256, e un'immagine unica da scrivere a 0x0
+# (smart-ai-ciondolo-unico.bin): questa scheda non ha dati di fabbrica da conservare.
+# Il secondo lavoro, "pubblica", mette i file in una release fw-<commit>. E' l'unico che puo' scrivere nel repository.
+name: Firmware ciondolo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compila:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: espressif/idf:v5.2.1@sha256:bc7b366f9b86cf0811b3ddb439acfaa2569ca2418dcdd6593fe04672f9c4d3a7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compila
+        shell: bash
+        env:
+          VERSIONE_FIRMWARE: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          export VERSIONE_FIRMWARE="${VERSIONE_FIRMWARE:0:7}"
+          . "$IDF_PATH/export.sh"
+          idf.py --version
+          # Se la compilazione fallisce, le prime righe d'errore diventano annotazioni (::error::): si leggono dall'API
+          # pubblica dei check-run senza chiavi, mentre il registro completo chiede un accesso (29/11/2026).
+          if ! idf.py set-target esp32s3 build > build.log 2>&1; then
+            tail -n 60 build.log
+            # GitHub tiene al massimo 10 annotazioni d'errore per passo: le righe si raggruppano a 8 per annotazione (%0A = a capo).
+            { grep -E "error:|Error:|ERROR|CMake Error|undefined reference|No such file|version solving" build.log || true; } | grep -v "^--" | head -n 72 | cut -c1-600 \
+              | sed -e 's/%/%25/g' | awk '{ g = int((NR - 1) / 8); r[g] = (g in r) ? r[g] "%0A" $0 : $0 } END { for (i = 0; i in r; i++) print "::error::" r[i] }'
+            # La decima annotazione: la fine del registro, per gli errori scritti su piu' righe (CMake, gestore dei componenti).
+            tail -n 14 build.log | cut -c1-300 | sed -e 's/%/%25/g' | awk '{ r = (NR > 1) ? r "%0A" $0 : $0 } END { print "::error::fine del registro:%0A" r }'
+            exit 1
+          fi
+          tail -n 5 build.log
+          mkdir -p uscita
+          cp build/bootloader/bootloader.bin uscita/
+          cp build/partition_table/partition-table.bin uscita/
+          cp build/smart_ai_ciondolo.bin uscita/smart-ai-ciondolo.bin
+          cp build/flash_args uscita/flash_args.txt
+          python "$IDF_PATH/components/partition_table/gen_esp32part.py" build/partition_table/partition-table.bin > uscita/tabella_partizioni.txt
+          [ -f dependencies.lock ] && cp dependencies.lock uscita/
+          cp sdkconfig uscita/sdkconfig.txt
+          (cd build && python -m esptool --chip esp32s3 merge_bin -o ../uscita/smart-ai-ciondolo-unico.bin @flash_args)
+          cd uscita
+          for f in bootloader.bin partition-table.bin smart-ai-ciondolo.bin smart-ai-ciondolo-unico.bin; do
+            sha256sum "$f" | tee "$f.sha256"
+          done
+          cat flash_args.txt tabella_partizioni.txt
+          ls -l
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware-ciondolo
+          path: uscita/
+          if-no-files-found: error
+          retention-days: 30
+
+  pubblica:
+    needs: compila
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Release fw-<commit> con i file compilati
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n firmware-ciondolo -D uscita
+          ls -l uscita
+          gh release create "fw-${GITHUB_SHA:0:7}" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Firmware ${GITHUB_SHA:0:7}" --notes "Compilato da $GITHUB_SHA. Da scrivere a 0x0: smart-ai-ciondolo-unico.bin. Gli indirizzi dei pezzi sono in flash_args.txt." \
+            uscita/bootloader.bin uscita/bootloader.bin.sha256 \
+            uscita/partition-table.bin uscita/partition-table.bin.sha256 \
+            uscita/smart-ai-ciondolo.bin uscita/smart-ai-ciondolo.bin.sha256 \
+            uscita/smart-ai-ciondolo-unico.bin uscita/smart-ai-ciondolo-unico.bin.sha256 \
+            uscita/flash_args.txt uscita/tabella_partizioni.txt uscita/sdkconfig.txt 
