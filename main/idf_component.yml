@@ -1,0 +1,3 @@
+## Nessun componente del registro: solo ESP-IDF. Se un giorno ne servisse uno, la versione va scritta esatta ("==").
+dependencies:
+  idf: "==5.2.1"
