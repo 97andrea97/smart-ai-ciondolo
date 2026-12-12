@@ -7,6 +7,7 @@
 #include "freertos/task.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_vfs_usb_serial_jtag.h"
+#include "esp_vfs_dev.h"
 #include "esp_app_desc.h"
 #include "esp_system.h"
 #include "esp_log.h"
