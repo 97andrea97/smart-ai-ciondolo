@@ -16,8 +16,8 @@ CONFIG_SPIRAM_SPEED_80M=y
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
 
-# Processore a 80 MHz: basta per ADPCM e Bluetooth, e consuma meno (il vocale e' breve ma il tasto e' premuto a mano).
-CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y
+# Processore a 160 MHz: basta per ADPCM e Bluetooth (80 MHz con la radio accesa non e' verificato).
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_160=y
 
 # AES fatto dal processore e buffer di mbedtls nella PSRAM, come orologio e Watcher.
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
