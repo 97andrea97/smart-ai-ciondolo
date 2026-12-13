@@ -48,6 +48,14 @@ int microfono_leggi(int16_t *pcm, size_t max)
 void microfono_ferma(void)
 {
     if (rx) { i2s_channel_disable(rx); i2s_del_channel(rx); rx = NULL; }
+    // Linee I2S a riposo prima di togliere l'alimentazione: un piedino alto alimenterebbe il microfono spento attraverso i
+    // suoi diodi di protezione. gpio_reset_pin accende la resistenza verso il positivo: la si scambia con quella verso massa.
+    const gpio_num_t linee[] = { GPIO_NUM_7, GPIO_NUM_8, GPIO_NUM_9 };
+    for (int i = 0; i < 3; i++) {
+        gpio_reset_pin(linee[i]);
+        gpio_pullup_dis(linee[i]);
+        gpio_pulldown_en(linee[i]);
+    }
     gpio_set_level(ALIMENTAZIONE, 0);
 }
 
