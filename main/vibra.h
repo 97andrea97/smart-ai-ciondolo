@@ -1,4 +1,5 @@
-// Motore a vibrazione sul piedino D3 (GPIO4), con resistenza da 1 kohm e transistor BC337. Segnali: un tocco corto alla
+// Motore a vibrazione sul piedino D3 (GPIO4), con resistenza da 1 kohm, transistor BC337 e 100 kohm fra base e massa
+// (motore fermo mentre il piedino e' libero, all'avvio e in scrittura). Segnali: un tocco corto alla
 // pressione, due colpi corti = voce partita, un colpo lungo = errore.
 #pragma once
 

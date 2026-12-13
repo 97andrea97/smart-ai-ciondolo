@@ -16,9 +16,9 @@ Scheda Seeed XIAO ESP32S3. ESP-IDF 5.2.1, linguaggio C.
 
 | Piedino | GPIO | Uso |
 |---|---|---|
-| A0 | 1 | batteria, partitore 220 kohm + 220 kohm con 100 nF |
+| A0 | 1 | batteria, partitore 1 Mohm + 1 Mohm con 100 nF (circa 2 µA a riposo) |
 | D1 | 2 | tasto verso massa (resistenza interna), sveglia dal sonno |
-| D3 | 4 | motore a vibrazione (1 kohm + BC337) |
+| D3 | 4 | motore a vibrazione (1 kohm + BC337, 100 kohm fra base e massa: fermo all'avvio) |
 | D4 | 5 | alimentazione del microfono |
 | D8 | 7 | microfono INMP441, SCK |
 | D9 | 8 | microfono INMP441, WS |

@@ -1,4 +1,4 @@
-// Batteria LiPo letta dal partitore sul piedino A0 (GPIO1): 220 kohm + 220 kohm, quindi la tensione vera e' il doppio.
+// Batteria LiPo letta dal partitore sul piedino A0 (GPIO1): 1 Mohm + 1 Mohm con 100 nF, quindi la tensione vera e' il doppio.
 #pragma once
 
 typedef struct {
